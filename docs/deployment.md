@@ -2,6 +2,14 @@
 
 ## 当前正式版本
 
+网页和小助手后台运行 `dual-entry-f4324fae-overview-intake-completeness-r2-20261129`，源码 `f4324fae447bd59daa589b0734268cabbad8da13`，BUILD_ID `cfiZ-Hq-msQaILB_Wg3Pp`。北京时间 2026-11-29 03:16:03 切换。总览仅为饮食已记全、每项食物有热量且全天消耗可用的日期显示缺口或盈余。未记全或热量缺项的日期也跳过近 7 天收支。 [正式站](https://formward.top) · [正式版本](https://formward.top/api/app-version) · [实际网页验收](../design-qa.md#已发布验收--首页饮食缺项时的热量收支)
+
+正式库维持 `0049_assistant_daily_reminder_dismissals`、49 项迁移和 68 张应用表。切换前备份 `formward-primary-20261128T191558896292Z.dump.json` 完成原生校验和加密异地回读。四个域名及兼容 IP 同版，核对 8 项新旧静态资源哈希、登录回程、匿名接口限制及两个海外入口的 MCP 发现。
+
+同一运行包通过 8 组双端实页、890 项测试、lint、类型检查和生产构建。准确包 97,622,537 字节，SHA-256 `6ff2f4835dde3a8eb38bc0b341f57606297090080268dd73fb313362441b0c41`，保留 57 项 Server Action、原绑定密钥及 2688 项旧静态资源。归档于 `.codex/backups/regional-releases/overview-intake-completeness-r2-20261129`。兼容回退为 `daily-workspace-record-feedback-r3-20261127`，网页和小助手后台成套切换。
+
+## 记录交互动效发布记录
+
 网页和小助手后台运行 `dual-entry-67e82f80-daily-workspace-record-feedback-r3-20261127`，源码 `67e82f80a03a16cac187b2e3508b7207bf65d95c`，BUILD_ID `6uqSyopElO2h_nIKslV1d`。北京时间 2026-11-27 21:23:02 切换。本次局部动效适用于食材增删、助手核对、保存后回看和历史展开，长期规则已写入 `AGENTS.md`。 [正式站](https://formward.top) · [正式版本](https://formward.top/api/app-version) · [实际网页验收](../design-qa.md#已发布验收--记录交互轻动效)
 
 数据库维持 `0049_assistant_daily_reminder_dismissals`、49 项迁移和 68 张应用表。切换前备份 `formward-primary-20261127T132258748801Z.dump.json` 完成原生校验和加密异地回读。四个域名和兼容 IP 同版，16 项新旧资源哈希、登录回程、6 项匿名接口限制及海外 MCP 发现通过。海外两个入口复核时发生回源超时。使用 `iad1` 的同一网关包重新部署，逐项核对 217 个文件，公开回源和 MCP 发现恢复。当前网关为 `dpl_3KVS8pKcSCCuKu1PzER1kaBgdTUs`，先前网关 `dpl_FzyJrgwj8bfPdfyPZSHrYEhX8p3E` 已归档。
