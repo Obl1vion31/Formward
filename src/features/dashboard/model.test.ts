@@ -1,4 +1,4 @@
-import { morningChangeReading } from "./day-readings";
+import { missingBalanceReason, morningChangeReading } from "./day-readings";
 import { overviewPresentation } from "./presentation";
 import { preferredRecordedDate } from "../../components/record-dates";
 import { chartScale } from "../../components/chart-scale";
@@ -110,13 +110,47 @@ test("独立坐标轴使用整齐等距刻度，包含零且覆盖正负值", ()
   assert.deepEqual(chartScale([-.3,.4], "kg").ticks, [-.5,0,.5]);
   assert.deepEqual(chartScale([-.05], "kg").ticks, [-.1,0]);
 });
-test("部分摄入和估算消耗仍计算盈余，缺失与明确零保持区别", () => {
-  const partial = prepareMealActions({ operationId: "fictional-partial", actions: [{ kind: "save_meal", date: "2024-03-01", mealType: "午餐", items: [{ kind: "food", name: "已知食物", sourceKind: "estimated", nutrition: { ...emptyNutrition(), caloriesKcal: "300" } }, { kind: "food", name: "未知食物", sourceKind: "unknown", nutrition: emptyNutrition() }] }] }, { foods: [], meals: [] }, "manual")[0].meal!;
-  const energy = { ...emptyEnergy(), days: [{ ...expenditure("2024-03-01", "200"), totalKcal: null, restingKcal: "200", activeKcal: "0", restingEstimated: true }] };
-  partial.day={date:partial.date,status:"complete",version:1,contentDigest:"fictional",source:"user"};
-  const day = overviewDays([partial], [], ["2024-03-01"], energy)[0];
-  assert.equal(day.nutrition?.incomplete.caloriesKcal, true); assert.equal(day.energy.estimated, true); assert.equal(day.energyBalance, 100);
-  assert.equal(overview([partial], [], "2024-03-01", energy).energyBalance, 100);
+test("当天记全但部分热量未知时收支留空，补齐后可使用估算值", () => {
+  const date = "2024-03-01";
+  const energy = {
+    ...emptyEnergy(),
+    days: [{ ...expenditure(date, "200"), totalKcal: null, restingKcal: "200", activeKcal: "0", restingEstimated: true }],
+  };
+  const confirmedMeal = (extraCalories: string | null): MealView => {
+    const [{ meal }] = prepareMealActions({
+      operationId: "fictional-partial",
+      actions: [{
+        kind: "save_meal", date, mealType: "午餐",
+        items: [
+          { kind: "food", name: "估算食物", sourceKind: "estimated", nutrition: { ...emptyNutrition(), caloriesKcal: "300" } },
+          { kind: "food", name: "配菜", sourceKind: extraCalories === null ? "unknown" : "reference", nutrition: { ...emptyNutrition(), caloriesKcal: extraCalories } },
+        ],
+      }],
+    }, { foods: [], meals: [] }, "manual");
+    return { ...meal!, day: { date, status: "complete", version: 1, contentDigest: "fictional", source: "user" } };
+  };
+
+  const partial = confirmedMeal(null);
+  const day = overviewDays([partial], [], [date], energy)[0];
+  assert.equal(day.nutrition?.values.caloriesKcal, "300.0000");
+  assert.equal(day.nutrition?.incomplete.caloriesKcal, true);
+  assert.equal(day.energyBalance, null);
+  assert.equal(day.balanceEligible, false);
+  assert.equal(overview([partial], [], date, energy).energyBalance, null);
+  assert.equal(day.displayEnergy?.balance, "—");
+  assert.equal(day.week?.coveredDays, 0);
+  assert.equal(day.week?.energyBalance, null);
+  assert.equal(missingBalanceReason(day), "部分热量未知");
+
+  const complete = confirmedMeal("0");
+  const restored = overviewDays([complete], [], [date], energy)[0];
+  assert.equal(restored.nutrition?.incomplete.proteinG, true);
+  assert.equal(restored.energy.estimated, true);
+  assert.equal(restored.balanceEligible, true);
+  assert.equal(restored.energyBalance, 100);
+  assert.equal(overview([complete], [], date, energy).energyBalance, 100);
+  assert.equal(restored.week?.coveredDays, 1);
+  assert.equal(restored.week?.energyBalance, 100);
 });
 test("身体卡仅取真实空腹晨重，晚间与估计不进入", () => {
   const early = observed("2024-03-01", { updatedAt: "2024-04-01" }), morning = observed("2024-03-02"), evening = observed("2024-03-03", { id: "evening", period: "evening", fasting: false }), estimate = observed("2024-03-04", { recordKind: "estimated" });

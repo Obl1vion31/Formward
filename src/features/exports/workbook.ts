@@ -70,7 +70,7 @@ export async function buildAccountWorkbook(data: ExportData, range: ExportRange,
   const activities = data.energy.activities.filter(row => !row.deletedAt && inRange(row.date, range));
   const dates = [...new Set([...meals.map(row => row.date), ...measurements.map(row => row.recordDate), ...data.energy.days.filter(row => !row.deletedAt && inRange(row.date, range)).map(row => row.date), ...activities.map(row => row.date)])].sort();
   const totals = new Map(dailyTotals(meals).map(day => [day.date, day]));
-  const days = overviewDays(data.meals.meals, data.measurements, dates, data.energy, context.today);
+  const days = overviewDays(data.meals.meals, data.measurements, dates, data.energy, context.today, { allowPartialIntake: true });
   const expenditures = energyDays(data.energy, data.measurements, dates).filter(day => day.record || day.activities.length);
   const foods = data.meals.foods.filter(row => !row.deletedAt);
   const ai = { meals: new Set(data.aiRecords?.meals), foods: new Set(data.aiRecords?.foods), measurements: new Set(data.aiRecords?.measurements), energy: new Set(data.aiRecords?.energy) };
@@ -98,7 +98,7 @@ export async function buildAccountWorkbook(data: ExportData, range: ExportRange,
     ["记录范围", "只含当前账号有效记录，不含已删除记录、账号凭据、访问令牌、授权或其他账号数据。"],
     ["日期筛选", "起止日均包含；只筛选每日汇总、餐次、食物明细、身体、每日消耗和活动。食材库为完整有效参考资料，不按日期筛掉。"],
     ["未知与零", "空白表示未知或不适用，数字0表示明确为零；营养缺项与全天是否已记完是两个维度。"],
-    ["盈余", "沿用服务器总览：饮食日已记完且摄入和最终消耗有数值才相减；未记全仍保留摄入，估算及已记完的部分营养沿用原计算规则。"],
+    ["盈余", "饮食日已记完且摄入和最终消耗有数值时计算盈余。已记完但部分热量未知时，按已知摄入计算，并在「热量仅含已知部分」列标明。"],
     ["次晨变化", "D日对应D+1晨重减D晨重，允许使用区间末日已存在的次晨；候选未决或缺记录留空，不预测。"],
     ["系统估算", "静息优先采用近期实测体脂的Cunningham公式，或使用Mifflin–St Jeor；活动档位1.3/1.5/1.7/1.9只乘系统静息，全天结果按总数保存，不反算活动。每次保存固定公式及依据，资料更新不回算历史。"],
     ["消耗模式", "每日消耗仅列采用的分项或总数；活动明细仍保留原始有效条目，不表示已与每日活动合计再次叠加。"],

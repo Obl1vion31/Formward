@@ -21,6 +21,7 @@ export function missingBalanceReason(day: OverviewDay): string | undefined {
   if (day.mealDayStatus === "incomplete") return "饮食未记全";
   if (day.mealDayStatus !== "complete") return "饮食未确认";
   if (day.nutrition?.values.caloriesKcal == null) return "摄入热量未知";
+  if (day.nutrition.incomplete.caloriesKcal) return "部分热量未知";
   if (day.energy.cumulative) return "消耗仍在累计";
   return "缺全天消耗";
 }

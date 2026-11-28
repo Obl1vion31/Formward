@@ -10,10 +10,18 @@ export function overview(meals: MealView[], records: MeasurementDisplay[], today
   const nutrition = day?.totals ?? { values: emptyNutrition(), incomplete: { caloriesKcal: false, proteinG: false, carbsG: false, fatG: false } };
   return { today, mealCount: day?.meals.length ?? 0, nutrition, energy,
     body: (["weightKg", "bodyFatPercent"] as const).map(metric => ({ metric, ...measurementSummary(records.filter(row => row.recordDate <= today), metric) })),
-    energyBalance: day?.day.status === "complete" && nutrition.values.caloriesKcal !== null && energy.totalKcal !== null && !energy.cumulative ? difference(nutrition.values.caloriesKcal, energy.totalKcal, 10000) : null,
+    energyBalance: dailyBalance(day, energy).energyBalance,
     activities: energy.activities };
 }
 const difference = (a: string, b: string, precision: number) => (Math.round(Number(a) * precision) - Math.round(Number(b) * precision)) / precision;
+function dailyBalance(day: ReturnType<typeof dailyTotals>[number] | undefined, energy: EnergyDay, allowPartialIntake = false) {
+  const intake = day?.totals.values.caloriesKcal;
+  const balanceEligible = day?.day.status === "complete" && intake != null && (allowPartialIntake || !day.totals.incomplete.caloriesKcal);
+  const energyBalance = balanceEligible && energy.totalKcal !== null && !energy.cumulative
+    ? difference(intake, energy.totalKcal, 10000)
+    : null;
+  return { balanceEligible, energyBalance };
+}
 /** 在服务端选择足够的小数位，使显示出来的减法仍能算对；不改写记录精度。 */
 export function energyEquationReadings(intake: string|null, expenditure: string|null, balance: number|null) {
   let precision=0;
@@ -38,7 +46,10 @@ export type OverviewDay = {
   week?: OverviewWeek; displayEnergy?: ReturnType<typeof energyEquationReadings>; mealDayStatus: MealDayStatus; balanceEligible: boolean; energy: EnergyDay; energyBalance: number | null;
 };
 /** D日摄入/消耗对应D+1晨重减D晨重；不跨缺日、不生成身体估计。 */
-export function overviewDays(meals: MealView[], records: MeasurementDisplay[], dates: string[], snapshot: EnergySnapshot = emptyEnergy(), asOf?: string): OverviewDay[] {
+export function overviewDays(
+  meals: MealView[], records: MeasurementDisplay[], dates: string[], snapshot: EnergySnapshot = emptyEnergy(),
+  asOf?: string, { allowPartialIntake = false }: { allowPartialIntake?: boolean } = {},
+): OverviewDay[] {
   // 统计支持日期独立于绘图区，7D和自定义范围不会裁掉七天所需的事实。
   const calculationDates = [...new Set(dates.flatMap(date => Array.from({ length: 7 }, (_, i) => addCalendarDays(date, -i))))].sort();
   const nutrition = new Map(dailyTotals(meals).map(day => [day.date, day]));
@@ -49,10 +60,10 @@ export function overviewDays(meals: MealView[], records: MeasurementDisplay[], d
   const rows: OverviewDay[] = calculationDates.map((date, index) => {
     const nextDate = addCalendarDays(date, 1), current = morning(date), next = morning(nextDate), day = nutrition.get(date), expenditure = energy[index];
     const ambiguous = [date, nextDate].some(date => (mornings.get(date)?.daytime.filter(record => record.recordKind !== "estimated").length ?? 0) > 1);
-    const energyBalance=day?.day.status === "complete" && day?.totals.values.caloriesKcal != null && expenditure.totalKcal !== null && !expenditure.cumulative ? difference(day.totals.values.caloriesKcal, expenditure.totalKcal, 10000) : null;
+    const { balanceEligible, energyBalance } = dailyBalance(day, expenditure, allowPartialIntake);
     return { displayEnergy:energyEquationReadings(day?.totals.values.caloriesKcal??null,expenditure.totalKcal,energyBalance),date, nextDate, meals: day?.meals ?? [], nutrition: day?.totals ?? null, morning: current, nextMorning: next,
       weightChangeKg: !ambiguous && current?.weightKg != null && next?.weightKg != null ? difference(next.weightKg, current.weightKg, 100) : null,
-      ambiguous, mealDayStatus:day?.day.status??"unconfirmed",balanceEligible:day?.day.status==="complete", energy: expenditure,
+      ambiguous, mealDayStatus:day?.day.status??"unconfirmed", balanceEligible, energy: expenditure,
       energyBalance };
   });
   const byDate = new Map(rows.map(day => [day.date, day]));
